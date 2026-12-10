@@ -127,7 +127,7 @@ export function PlanWorkflowPage({
       </nav>
 
       {/* Active Step Content */}
-      <div className="rounded-2xl border border-[#E6DDD0] bg-[#FBF9F5] p-5 sm:p-8">
+      <div className="rounded-2xl border border-[#E6DDD0] bg-[#FBF9F5] p-5 sm:p-8 print:border-0 print:p-0 print:bg-white">
         {plan.currentStep === 1 && (
           <StepScope plan={plan} onUpdatePlan={onUpdatePlan} />
         )}

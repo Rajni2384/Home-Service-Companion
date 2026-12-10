@@ -225,7 +225,7 @@ export function StepScope({ plan, onUpdatePlan }: StepScopeProps) {
                   },
                 }))
               }
-              placeholder="e.g., $200 – $400"
+              placeholder="e.g., ₹2,000 – ₹5,000"
               className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] placeholder:text-[#58615D]/65 focus:outline-none focus:border-[#13423C] focus:ring-1 focus:ring-[#13423C]"
             />
           </div>

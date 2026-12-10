@@ -1,11 +1,13 @@
 import { FormEvent, useState } from 'react';
-import { CheckCircle2, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { getCategoryConfig } from '../../data/serviceCategories';
 import { ProviderQuote, ServicePlan } from '../../types/servicePlan';
 import {
   formatCurrency,
   generateId,
+  parseQuotedPrice,
   summarizeProviders,
+  updateProviderQuote,
 } from '../../utils/planLogic';
 
 interface StepCompareProvidersProps {
@@ -37,9 +39,26 @@ const INITIAL_FORM: ProviderFormState = {
   notes: '',
 };
 
+function providerToFormState(provider: ProviderQuote): ProviderFormState {
+  return {
+    name: provider.name,
+    quotedPrice: provider.quotedPrice !== null ? String(provider.quotedPrice) : '',
+    priceType: provider.priceType,
+    availability: provider.availability,
+    warrantyTerms: provider.warrantyTerms,
+    licenseVerified: provider.licenseVerified,
+    insuredVerified: provider.insuredVerified,
+    includedScope: provider.includedScope,
+    notes: provider.notes,
+  };
+}
+
 export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvidersProps) {
   const [form, setForm] = useState<ProviderFormState>(INITIAL_FORM);
   const [formError, setFormError] = useState('');
+  const [editingProviderId, setEditingProviderId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<ProviderFormState>(INITIAL_FORM);
+  const [editError, setEditError] = useState('');
   const category = getCategoryConfig(plan.categoryId);
   const summary = summarizeProviders(plan.providers);
 
@@ -51,14 +70,10 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
       return;
     }
 
-    const parsedPrice = form.quotedPrice.trim()
-      ? Number.parseFloat(form.quotedPrice.replace(/[^0-9.]/g, ''))
-      : null;
-
     const newProvider: ProviderQuote = {
       id: generateId('prov'),
       name: trimmedName,
-      quotedPrice: parsedPrice !== null && !Number.isNaN(parsedPrice) ? parsedPrice : null,
+      quotedPrice: parseQuotedPrice(form.quotedPrice),
       priceType: form.priceType,
       availability: form.availability.trim(),
       warrantyTerms: form.warrantyTerms.trim(),
@@ -78,6 +93,43 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
     setFormError('');
   };
 
+  const handleStartEditing = (provider: ProviderQuote) => {
+    setEditingProviderId(provider.id);
+    setEditForm(providerToFormState(provider));
+    setEditError('');
+  };
+
+  const handleCancelEditing = () => {
+    setEditingProviderId(null);
+    setEditError('');
+  };
+
+  const handleSaveEditedProvider = (e: FormEvent, providerId: string) => {
+    e.preventDefault();
+    const trimmedName = editForm.name.trim();
+    if (!trimmedName) {
+      setEditError('Provider name is required.');
+      return;
+    }
+
+    const updatedProvider: ProviderQuote = {
+      id: providerId,
+      name: trimmedName,
+      quotedPrice: parseQuotedPrice(editForm.quotedPrice),
+      priceType: editForm.priceType,
+      availability: editForm.availability.trim(),
+      warrantyTerms: editForm.warrantyTerms.trim(),
+      licenseVerified: editForm.licenseVerified,
+      insuredVerified: editForm.insuredVerified,
+      includedScope: editForm.includedScope.trim(),
+      notes: editForm.notes.trim(),
+    };
+
+    onUpdatePlan((current) => updateProviderQuote(current, updatedProvider));
+    setEditingProviderId(null);
+    setEditError('');
+  };
+
   const handleSelectProvider = (providerId: string) => {
     onUpdatePlan((current) => ({
       ...current,
@@ -87,6 +139,10 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
   };
 
   const handleRemoveProvider = (providerId: string) => {
+    if (editingProviderId === providerId) {
+      setEditingProviderId(null);
+      setEditError('');
+    }
     onUpdatePlan((current) => ({
       ...current,
       providers: current.providers.filter((p) => p.id !== providerId),
@@ -132,7 +188,7 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
 
             <div className="space-y-1.5">
               <label htmlFor="provider-price" className="block text-sm font-medium text-[#13423C]">
-                Quoted amount ($)
+                Quoted amount (₹)
               </label>
               <input
                 id="provider-price"
@@ -141,7 +197,7 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
                 step="1"
                 value={form.quotedPrice}
                 onChange={(e) => setForm((prev) => ({ ...prev, quotedPrice: e.target.value }))}
-                placeholder="e.g., 240"
+                placeholder="e.g., 2500"
                 className="w-full px-3.5 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] tabular-nums focus:outline-none focus:border-[#13423C]"
               />
             </div>
@@ -306,6 +362,234 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {plan.providers.map((provider) => {
               const isPreferred = plan.selectedProviderId === provider.id;
+              const isEditing = editingProviderId === provider.id;
+
+              if (isEditing) {
+                return (
+                  <form
+                    key={provider.id}
+                    onSubmit={(e) => handleSaveEditedProvider(e, provider.id)}
+                    aria-label={`Edit ${provider.name}`}
+                    className={`p-5 rounded-xl border space-y-4 ${
+                      isPreferred
+                        ? 'bg-[#F4EFE6]/85 border-[#13423C]'
+                        : 'bg-[#FBF9F5] border-[#13423C]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E6DDD0]">
+                      <p className="text-xs font-semibold text-[#13423C]">
+                        Editing provider{isPreferred ? ' · Preferred selection' : ''}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditing}
+                        className="min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:p-0 text-xs font-medium text-[#58615D] hover:text-[#13423C] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`edit-name-${provider.id}`}
+                          className="block text-xs font-medium text-[#13423C]"
+                        >
+                          Provider name *
+                        </label>
+                        <input
+                          id={`edit-name-${provider.id}`}
+                          type="text"
+                          value={editForm.name}
+                          onChange={(e) => {
+                            setEditForm((prev) => ({ ...prev, name: e.target.value }));
+                            if (editError) setEditError('');
+                          }}
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`edit-price-${provider.id}`}
+                            className="block text-xs font-medium text-[#13423C]"
+                          >
+                            Quoted price (₹)
+                          </label>
+                          <input
+                            id={`edit-price-${provider.id}`}
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={editForm.quotedPrice}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({ ...prev, quotedPrice: e.target.value }))
+                            }
+                            placeholder="e.g., 2500"
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] tabular-nums focus:outline-none focus:border-[#13423C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`edit-price-type-${provider.id}`}
+                            className="block text-xs font-medium text-[#13423C]"
+                          >
+                            Estimate type
+                          </label>
+                          <select
+                            id={`edit-price-type-${provider.id}`}
+                            value={editForm.priceType}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({
+                                ...prev,
+                                priceType: e.target.value as ProviderQuote['priceType'],
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                          >
+                            <option value="fixed">Flat / Fixed quote</option>
+                            <option value="estimate">Written estimate</option>
+                            <option value="hourly">Hourly + materials</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`edit-availability-${provider.id}`}
+                            className="block text-xs font-medium text-[#13423C]"
+                          >
+                            Availability
+                          </label>
+                          <input
+                            id={`edit-availability-${provider.id}`}
+                            type="text"
+                            value={editForm.availability}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({ ...prev, availability: e.target.value }))
+                            }
+                            placeholder="e.g., Thursday 9am–11am"
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor={`edit-warranty-${provider.id}`}
+                            className="block text-xs font-medium text-[#13423C]"
+                          >
+                            Warranty details
+                          </label>
+                          <input
+                            id={`edit-warranty-${provider.id}`}
+                            type="text"
+                            value={editForm.warrantyTerms}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({ ...prev, warrantyTerms: e.target.value }))
+                            }
+                            placeholder="e.g., 90-day labor warranty"
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`edit-scope-${provider.id}`}
+                          className="block text-xs font-medium text-[#13423C]"
+                        >
+                          Included scope
+                        </label>
+                        <input
+                          id={`edit-scope-${provider.id}`}
+                          type="text"
+                          value={editForm.includedScope}
+                          onChange={(e) =>
+                            setEditForm((prev) => ({ ...prev, includedScope: e.target.value }))
+                          }
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`edit-notes-${provider.id}`}
+                          className="block text-xs font-medium text-[#13423C]"
+                        >
+                          Notes
+                        </label>
+                        <input
+                          id={`edit-notes-${provider.id}`}
+                          type="text"
+                          value={editForm.notes}
+                          onChange={(e) =>
+                            setEditForm((prev) => ({ ...prev, notes: e.target.value }))
+                          }
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-[#D5C9B8] bg-[#FBF9F5] text-[#1D2421] focus:outline-none focus:border-[#13423C]"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4 pt-1">
+                        <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-[#1D2421] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editForm.licenseVerified}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({
+                                ...prev,
+                                licenseVerified: e.target.checked,
+                              }))
+                            }
+                            className="w-4 h-4 accent-[#13423C]"
+                          />
+                          <span>License verified</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-[#1D2421] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={editForm.insuredVerified}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({
+                                ...prev,
+                                insuredVerified: e.target.checked,
+                              }))
+                            }
+                            className="w-4 h-4 accent-[#13423C]"
+                          />
+                          <span>Insurance confirmed</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {editError && (
+                      <p role="alert" className="text-xs font-medium text-[#C2462E]">
+                        {editError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#E6DDD0]">
+                      <button
+                        type="button"
+                        onClick={handleCancelEditing}
+                        className="min-h-[44px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-[#58615D] hover:text-[#13423C] border border-[#D5C9B8] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-[#C2462E] hover:bg-[#A83A25] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Save changes
+                      </button>
+                    </div>
+                  </form>
+                );
+              }
+
               return (
                 <div
                   key={provider.id}
@@ -379,11 +663,14 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#E6DDD0]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E6DDD0]">
                     <button
                       type="button"
-                      onClick={() => handleSelectProvider(provider.id)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectProvider(provider.id);
+                      }}
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         isPreferred
                           ? 'bg-[#13423C] text-[#FBF9F5]'
                           : 'bg-[#F4EFE6] text-[#13423C] hover:bg-[#E6DDD0]'
@@ -393,14 +680,32 @@ export function StepCompareProviders({ plan, onUpdatePlan }: StepCompareProvider
                       <span>{isPreferred ? 'Preferred choice' : 'Mark as preferred'}</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveProvider(provider.id)}
-                      aria-label={`Remove ${provider.name}`}
-                      className="p-2 text-[#58615D] hover:text-[#C2462E] rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center justify-between sm:justify-end gap-3 flex-1 sm:flex-initial">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartEditing(provider);
+                        }}
+                        aria-label={`Edit ${provider.name}`}
+                        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 text-xs font-medium text-[#13423C] border border-[#E6DDD0] sm:border-transparent hover:bg-[#F4EFE6] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Edit Provider</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveProvider(provider.id);
+                        }}
+                        aria-label={`Remove ${provider.name}`}
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 text-[#58615D] hover:text-[#C2462E] rounded-lg transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

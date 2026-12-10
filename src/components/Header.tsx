@@ -29,12 +29,12 @@ export function Header({ currentRoute, onNavigate, onStartNewPlan }: HeaderProps
 
   return (
     <header className="sticky top-0 z-40 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-[#E6DDD0]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-8">
         {/* Zone 1: Single-line brand wordmark */}
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="font-display text-lg sm:text-xl font-semibold tracking-tight text-[#13423C] whitespace-nowrap shrink-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#13423C] rounded-sm cursor-pointer"
+          className="font-display text-base sm:text-xl font-semibold tracking-tight text-[#13423C] whitespace-nowrap truncate min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#13423C] rounded-sm cursor-pointer"
         >
           Home Service Companion
         </button>
@@ -65,11 +65,11 @@ export function Header({ currentRoute, onNavigate, onStartNewPlan }: HeaderProps
         </nav>
 
         {/* Zone 3: Single primary action + mobile drawer trigger */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={handlePlanClick}
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-[#C2462E] hover:bg-[#A83A25] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C2462E]"
+            className="inline-flex items-center justify-center px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#C2462E] hover:bg-[#A83A25] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#C2462E]"
           >
             Plan a Service
           </button>
@@ -79,7 +79,7 @@ export function Header({ currentRoute, onNavigate, onStartNewPlan }: HeaderProps
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#13423C] hover:bg-[#F4EFE6] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#13423C]"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-[#13423C] hover:bg-[#F4EFE6] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#13423C]"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -107,15 +107,6 @@ export function Header({ currentRoute, onNavigate, onStartNewPlan }: HeaderProps
               </button>
             );
           })}
-          <div className="pt-2 border-t border-[#E6DDD0]">
-            <button
-              type="button"
-              onClick={handlePlanClick}
-              className="w-full py-3 px-4 text-sm font-semibold text-white bg-[#C2462E] hover:bg-[#A83A25] rounded-lg transition-colors cursor-pointer"
-            >
-              Plan a Service
-            </button>
-          </div>
         </div>
       )}
     </header>
